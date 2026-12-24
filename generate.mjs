@@ -12,8 +12,8 @@ const escapeXml = (value) => String(value)
   .replaceAll('"', "&quot;");
 
 const now = new Date();
-const from = new Date(now);
-from.setUTCFullYear(from.getUTCFullYear() - 1);
+const year = now.getUTCFullYear();
+const from = new Date(Date.UTC(year, 0, 1));
 
 async function loadCalendar() {
   if (!token) return { totalContributions: 0, weeks: [], preview: true };
@@ -46,15 +46,17 @@ async function loadCalendar() {
   return { ...calendar, preview: false };
 }
 
-function buildPreviewWeeks() {
+function buildYearWeeks() {
   const weeks = [];
   const cursor = new Date(from);
   cursor.setUTCDate(cursor.getUTCDate() - cursor.getUTCDay());
-  for (let week = 0; week < 53; week += 1) {
+  const weekCount = Math.ceil((Date.UTC(year + 1, 0, 1) - cursor.getTime()) / 604800000);
+  for (let week = 0; week < weekCount; week += 1) {
     const contributionDays = [];
     for (let weekday = 0; weekday < 7; weekday += 1) {
       const date = new Date(cursor);
       date.setUTCDate(cursor.getUTCDate() + week * 7 + weekday);
+      if (date.getUTCFullYear() !== year) continue;
       contributionDays.push({ contributionCount: 0, date: date.toISOString().slice(0, 10), weekday });
     }
     weeks.push({ contributionDays });
@@ -63,17 +65,22 @@ function buildPreviewWeeks() {
 }
 
 function renderSvg(calendar) {
-  const weeks = (calendar.weeks.length ? calendar.weeks : buildPreviewWeeks()).slice(-53);
+  const counts = new Map(calendar.weeks.flatMap(week =>
+    week.contributionDays.map(day => [day.date, day.contributionCount])));
+  const weeks = buildYearWeeks();
+  for (const week of weeks) {
+    for (const day of week.contributionDays) day.contributionCount = counts.get(day.date) ?? 0;
+  }
   const total = calendar.totalContributions || 0;
   const x0 = 177;
   const y0 = 128;
-  const stepX = 17;
+  const stepX = Math.min(17, 884 / (weeks.length - 1));
   const stepY = 20;
   const cell = 13;
-  const colors = ["#132033", "#113949", "#0e5e70", "#0f9dad", "#63f3e5"];
+  const colors = ["#132033", "#17596d", "#14879a", "#19bdbd", "#63f3e5"];
   const allDays = weeks.flatMap((week, weekIndex) => week.contributionDays.map((day) => ({ ...day, weekIndex })));
   const maxCount = Math.max(1, ...allDays.map((day) => day.contributionCount));
-  const level = (count) => count === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((count / maxCount) * 4)));
+  const level = (count) => count === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((Math.log1p(count) / Math.log1p(maxCount)) * 4)));
   const active = allDays.filter((day) => day.contributionCount > 0);
   const targets = [...active]
     .sort((a, b) => b.contributionCount - a.contributionCount || a.date.localeCompare(b.date))
@@ -105,21 +112,21 @@ function renderSvg(calendar) {
     if (!first) return;
     const date = new Date(`${first.date}T00:00:00Z`);
     const month = date.toLocaleString("en-US", { month: "short", timeZone: "UTC" }).toUpperCase();
-    if (month !== lastMonth && index > 0) {
+    if (month !== lastMonth) {
       monthLabels.push(`<text x="${x0 + index * stepX}" y="113" class="mono tiny muted">${month}</text>`);
       lastMonth = month;
     }
   });
 
   const targetLabels = [...targets].sort((a, b) => b.contributionCount - a.contributionCount).slice(0, 3)
-    .map((day, index) => `<g transform="translate(${177 + index * 280} 295)"><circle cx="5" cy="-4" r="4" fill="#ffcf5a"/><text x="17" y="0" class="mono tiny muted">TARGET ${index + 1}</text><text x="86" y="0" class="mono tiny white">${escapeXml(day.date)} • ${day.contributionCount} commits</text></g>`).join("");
+    .map((day, index) => `<g transform="translate(${177 + index * 280} 295)"><circle cx="5" cy="-4" r="4" fill="#ffcf5a"/><text x="17" y="0" class="mono tiny muted">TARGET ${index + 1}</text><text x="86" y="0" class="mono tiny white">${escapeXml(day.date)} • ${day.contributionCount} contributions</text></g>`).join("");
 
   const updated = now.toISOString().replace("T", " ").slice(0, 16) + " UTC";
-  const status = calendar.preview ? "PREVIEW • AWAITING AUTOMATED SYNC" : `${total} CONTRIBUTIONS • ${targets.length} HIGH-ACTIVITY TARGETS`;
+  const status = calendar.preview ? "PREVIEW • AWAITING AUTOMATED SYNC" : `${year} • ${total} PUBLIC CONTRIBUTIONS • ${active.length} ACTIVE DAYS`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="330" viewBox="0 0 1200 330" role="img" aria-labelledby="title description">
   <title id="title">${escapeXml(username)} contribution rocket mission</title>
-  <desc id="description">An animated rocket flies across the contribution calendar and strikes the highest-activity days.</desc>
+  <desc id="description">${escapeXml(status)}. An animated rocket flies across the contribution calendar and strikes the highest-activity days.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#050b16"/><stop offset="1" stop-color="#0b1325"/></linearGradient>
     <linearGradient id="routeGradient" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#22d3ee"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#63f3b5"/></linearGradient>
@@ -130,7 +137,7 @@ function renderSvg(calendar) {
   <rect width="1200" height="330" rx="22" fill="url(#bg)"/><rect width="1200" height="330" rx="22" fill="url(#stars)"/><rect x="1.5" y="1.5" width="1197" height="327" rx="21" fill="none" stroke="#1d4058"/>
   <path d="M22 1.5H1178Q1198.5 1.5 1198.5 22V46H1.5V22Q1.5 1.5 22 1.5Z" fill="#0a1423"/><line x1="1.5" y1="46" x2="1198.5" y2="46" stroke="#20364c"/>
   <circle cx="25" cy="24" r="5" fill="#ff6b81"/><circle cx="43" cy="24" r="5" fill="#f8cc61"/><circle cx="61" cy="24" r="5" fill="#52e097"/><text x="600" y="29" text-anchor="middle" class="mono small muted">contribution-defense.exe --pilot @${escapeXml(username)}</text><circle cx="1168" cy="24" r="4" fill="#63f3b5" class="blink"/>
-  <text x="28" y="76" class="mono label muted">LIVE CONTRIBUTION ROCKET MISSION</text><text x="1172" y="76" text-anchor="end" class="mono tiny green">${escapeXml(status)}</text>
+  <text x="28" y="76" class="mono label muted">CONTRIBUTION ROCKET MISSION</text><text x="1172" y="76" text-anchor="end" class="mono tiny green">${escapeXml(status)}</text>
   <text x="143" y="139" text-anchor="end" class="mono tiny muted">MON</text><text x="143" y="179" text-anchor="end" class="mono tiny muted">WED</text><text x="143" y="219" text-anchor="end" class="mono tiny muted">FRI</text>
   ${monthLabels.join("")}${cells}
   <path id="missionRoute" d="${route}" fill="none" stroke="url(#routeGradient)" stroke-width="2" stroke-dasharray="6 10" opacity=".5"><animate attributeName="stroke-dashoffset" values="80;0" dur="4s" repeatCount="indefinite"/></path>

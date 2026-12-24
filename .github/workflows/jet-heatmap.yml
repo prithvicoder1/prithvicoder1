@@ -2,7 +2,7 @@ name: Update Rocket Contribution Game
 
 on:
   schedule:
-    - cron: "20 5 * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
   push:
     paths:
@@ -27,7 +27,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Generate live contribution rocket
         env:
