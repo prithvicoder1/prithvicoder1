@@ -138,7 +138,7 @@ function renderSvg(calendar) {
   <path d="M22 1.5H1178Q1198.5 1.5 1198.5 22V46H1.5V22Q1.5 1.5 22 1.5Z" fill="#0a1423"/><line x1="1.5" y1="46" x2="1198.5" y2="46" stroke="#20364c"/>
   <circle cx="25" cy="24" r="5" fill="#ff6b81"/><circle cx="43" cy="24" r="5" fill="#f8cc61"/><circle cx="61" cy="24" r="5" fill="#52e097"/><text x="600" y="29" text-anchor="middle" class="mono small muted">contribution-defense.exe --pilot @${escapeXml(username)}</text><circle cx="1168" cy="24" r="4" fill="#63f3b5" class="blink"/>
   <text x="28" y="76" class="mono label muted">CONTRIBUTION ROCKET MISSION</text><text x="1172" y="76" text-anchor="end" class="mono tiny green">${escapeXml(status)}</text>
-  <text x="143" y="139" text-anchor="end" class="mono tiny muted">MON</text><text x="143" y="179" text-anchor="end" class="mono tiny muted">WED</text><text x="143" y="219" text-anchor="end" class="mono tiny muted">FRI</text>
+  <text x="143" y="159" text-anchor="end" class="mono tiny muted">MON</text><text x="143" y="199" text-anchor="end" class="mono tiny muted">WED</text><text x="143" y="239" text-anchor="end" class="mono tiny muted">FRI</text>
   ${monthLabels.join("")}${cells}
   <path id="missionRoute" d="${route}" fill="none" stroke="url(#routeGradient)" stroke-width="2" stroke-dasharray="6 10" opacity=".5"><animate attributeName="stroke-dashoffset" values="80;0" dur="4s" repeatCount="indefinite"/></path>
   ${reticles}
